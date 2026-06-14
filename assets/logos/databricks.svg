@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Databricks">
+  <g fill="#FF3621">
+    <path d="M50 8 8 31v12l42 23 42-23V31L50 8zm0 11 30 16-30 16-30-16 30-16z"/>
+    <path d="M8 55v12l42 23 42-23V55L50 78 8 55z" opacity="0.85"/>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Outlook">
+  <rect x="40" y="22" width="52" height="56" rx="4" fill="#0F78D4"/>
+  <rect x="40" y="22" width="52" height="14" fill="#28A8EA"/>
+  <path d="M92 40v34a4 4 0 0 1-4 4H56l36-22v-16z" fill="#0A5BB8"/>
+  <path d="M92 38L66 54 40 38v-2l26 14 26-14v2z" fill="#ffffff" opacity="0.85"/>
+  <rect x="6" y="30" width="48" height="40" rx="6" fill="#0364B8"/>
+  <ellipse cx="30" cy="50" rx="14" ry="16" fill="#0F78D4"/>
+  <ellipse cx="30" cy="50" rx="7" ry="9" fill="#ffffff"/>
+</svg>

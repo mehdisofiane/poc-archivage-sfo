@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Microsoft Fabric">
+  <defs><linearGradient id="fab" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#3FA9C9"/><stop offset="1" stop-color="#0C7C59"/>
+  </linearGradient></defs>
+  <path d="M20 18h34c12 0 20 8 20 18 0 7-4 13-11 16 8 2 13 9 13 17 0 11-9 19-22 19H20l9-14h22c4 0 7-3 7-6 0-4-3-6-7-6H33l8-14h11c4 0 7-2 7-6 0-3-3-6-7-6H29l-9-12z" fill="url(#fab)"/>
+</svg>

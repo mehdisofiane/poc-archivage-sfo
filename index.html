@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POC — Archivage automatique Outlook ⇄ Salesforce | AXA</title>
+<meta name="description" content="POC AXA : déplacer automatiquement vers « Traités SFO » les mails présents à la fois sur Outlook et Salesforce, via un modèle sémantique et Power Automate.">
+<link rel="icon" href="assets/logos/axa.svg">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<!-- ============== TOP BAR ============== -->
+<header class="topbar">
+  <div class="container row">
+    <div class="brand">
+      <img src="assets/logos/axa.svg" alt="AXA">
+      <span>POC Archivage SFO<small>Performance Opérationnelle</small></span>
+    </div>
+    <nav class="nav">
+      <a href="#contexte">Contexte</a>
+      <a href="#probleme">Problème</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#fonctionnel">Vue fonctionnelle</a>
+      <a href="#technique">Vue technique</a>
+      <a href="#poc">POC</a>
+      <a href="#roadmap">Déploiement</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ============== HERO ============== -->
+<section class="hero">
+  <div class="container">
+    <span class="eyebrow">● Proof of Concept — Automatisation</span>
+    <h1>Archivage automatique des mails traités Outlook&nbsp;⇄&nbsp;Salesforce</h1>
+    <div class="redbar"></div>
+    <p class="lead">Après la migration des boîtes aux lettres de service vers Salesforce, certains mails arrivent encore sur Outlook&nbsp;— parfois en doublon. Ce POC propose de <strong>déplacer automatiquement</strong> les mails déjà pris en charge dans Salesforce vers un dossier dédié <strong>« Traités SFO »</strong>, pour ne laisser dans la boîte que les véritables rejets à traiter.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#architecture">Voir l'architecture cible →</a>
+      <a class="btn btn-ghost" href="#poc">Détail du POC</a>
+    </div>
+    <div class="hero-meta">
+      <div><span>Auteur</span><strong>Mahdi Sofiane HADDADOU</strong></div>
+      <div><span>Direction</span><strong>Solution Numérique &amp; Paiements</strong></div>
+      <div><span>Département</span><strong>Performance Opérationnelle</strong></div>
+      <div><span>Services concernés</span><strong>Recouvrement / Contentieux · Encaissement</strong></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== CONTEXTE ============== -->
+<section id="contexte">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">01 — Contexte</span>
+      <h2>D'Outlook à Salesforce : une bascule pour fluidifier le traitement</h2>
+      <p>Les demandes des services <strong>Recouvrement &amp; Contentieux</strong> et <strong>Encaissement</strong> transitaient historiquement par des boîtes aux lettres de service Outlook. Une migration a été menée vers <strong>Salesforce</strong> afin de structurer, tracer et accélérer leur traitement. En aval, un <strong>datalake Databricks</strong> rapatrie l'ensemble des données Salesforce, et une couche <strong>Power BI</strong> restitue le pilotage aux managers et à la direction.</p>
+    </div>
+
+    <div class="grid g4">
+      <div class="card">
+        <h3><span class="ico">✉</span>Outlook</h3>
+        <p>Boîtes aux lettres de service&nbsp;: point d'entrée historique des demandes, désormais censé être résiduel.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">☁</span>Salesforce</h3>
+        <p>Plateforme cible de traitement des demandes après migration. Source métier de référence.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">▤</span>Databricks</h3>
+        <p>Datalake qui consolide toutes les données Salesforce pour l'analyse et la restitution.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">▥</span>Power BI</h3>
+        <p>Rapports de pilotage destinés aux managers et à la direction.</p>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:26px">
+      <p><b>Principe cible&nbsp;:</b> en théorie, <b>aucun mail ne devrait plus arriver sur Outlook</b> — tout doit entrer par Salesforce. En pratique, ce n'est jamais totalement le cas.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============== PROBLEME ============== -->
+<section id="probleme" class="alt">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">02 — Le problème</span>
+      <h2>Trois types de mails coexistent sur Outlook</h2>
+      <p>Malgré la bascule, des mails continuent d'arriver sur les boîtes Outlook. Pour distinguer ce qui relève d'un vrai rejet de ce qui est déjà traité dans Salesforce, un premier travail d'instrumentation a été réalisé&nbsp;: tous les mails entrants sont d'abord centralisés dans un sous-dossier <strong>« BackUp SFO »</strong>, puis qualifiés.</p>
+    </div>
+
+    <div class="flowchips">
+      <span class="chip">Mail entrant</span>
+      <span class="arrow">→</span>
+      <span class="chip">Dossier « BackUp SFO »</span>
+      <span class="arrow">→</span>
+      <span class="chip">Qualification (modèle sémantique)</span>
+    </div>
+
+    <div class="segbox" style="margin-top:22px">
+      <div class="seg only">
+        <span class="tag accent">Outlook uniquement</span>
+        <h4>« Rejets SFO »</h4>
+        <p>Mails reçus sur Outlook mais <strong>absents de Salesforce</strong>. Ce sont les véritables rejets à traiter manuellement&nbsp;: ils doivent rester visibles dans la boîte.</p>
+      </div>
+      <div class="seg both">
+        <span class="tag" style="color:var(--axa-blue)">Outlook + Salesforce</span>
+        <h4>Mails en doublon</h4>
+        <p>Mails arrivés <strong>simultanément</strong> sur Outlook et dans Salesforce. Ils sont déjà pris en charge côté Salesforce&nbsp;: leur présence dans la boîte est du bruit.</p>
+      </div>
+      <div class="seg target">
+        <span class="tag" style="color:var(--green)">Objectif du POC</span>
+        <h4>« Traités SFO »</h4>
+        <p>Les doublons doivent être <strong>déplacés automatiquement</strong> chaque jour vers le dossier « Traités SFO » de chaque boîte, pour désencombrer le flux à traiter.</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:26px">
+      <p><b>Énoncé du besoin&nbsp;:</b> automatiser, pour chaque boîte aux lettres de service, le déplacement quotidien des mails présents <b>à la fois sur Outlook et Salesforce</b> depuis « BackUp SFO » vers <b>« Traités SFO »</b> — sans toucher aux rejets.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============== TRAVAIL DÉJÀ RÉALISÉ ============== -->
+<section id="acquis">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">03 — Existant</span>
+      <h2>Ce qui est déjà en place</h2>
+      <p>L'instrumentation de détection est opérationnelle. Le POC ne porte donc que sur la dernière brique&nbsp;: l'action de déplacement.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card">
+        <h3><span class="ico">①</span>Dataflows Gen1</h3>
+        <p>Des <strong>dataflows Gen1 (Microsoft Fabric)</strong> branchés directement sur les boîtes Exchange extraient quotidiennement les mails du dossier « BackUp SFO ».</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">②</span>Croisement des flux</h3>
+        <p>Les données Exchange (Fabric) sont croisées avec celles du <strong>datalake Salesforce (Databricks)</strong>.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">③</span>Modèle sémantique isolé</h3>
+        <p>Un <strong>modèle sémantique dédié</strong> qualifie chaque mail&nbsp;: « Rejets SFO » (Outlook seul) ou présent sur les deux systèmes.</p>
+      </div>
+    </div>
+    <div class="callout ok" style="margin-top:24px">
+      <p><b>Reste à faire (cœur du POC)&nbsp;:</b> consommer ce modèle sémantique pour <b>déplacer automatiquement</b> les doublons vers « Traités SFO », boîte par boîte.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============== ARCHITECTURE ============== -->
+<section id="architecture" class="alt">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">04 — Architecture cible</span>
+      <h2>Schéma de la solution de bout en bout</h2>
+      <p>Cliquez sur un composant pour afficher son rôle. Les flux <strong style="color:var(--axa-blue)">bleus</strong> sont les flux de données (extraction &amp; restitution)&nbsp;; le flux <strong style="color:var(--axa-red)">rouge</strong> est l'action quotidienne de déplacement portée par Power Automate.</p>
+    </div>
+
+    <div class="diagram-wrap">
+      <svg viewBox="0 0 1000 490" role="img" aria-label="Architecture cible de la solution" style="width:100%;min-width:760px;height:auto">
+        <defs>
+          <marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,3 L0,6 Z" fill="#00008F"/>
+          </marker>
+          <marker id="ahr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,3 L0,6 Z" fill="#FF1721"/>
+          </marker>
+        </defs>
+
+        <!-- ===== Connecteurs (sous les noeuds) ===== -->
+        <!-- Exchange -> Fabric -->
+        <path class="flow" d="M186,86 L286,86" fill="none" stroke="#00008F" stroke-width="2.5" marker-end="url(#ah)"/>
+        <!-- Salesforce -> Databricks -->
+        <path class="flow" d="M186,394 L286,394" fill="none" stroke="#00008F" stroke-width="2.5" marker-end="url(#ah)"/>
+        <!-- Fabric -> Modèle -->
+        <path class="flow" d="M442,90 C500,140 500,200 545,232" fill="none" stroke="#00008F" stroke-width="2.5" marker-end="url(#ah)"/>
+        <!-- Databricks -> Modèle -->
+        <path class="flow" d="M442,390 C500,340 500,280 545,248" fill="none" stroke="#00008F" stroke-width="2.5" marker-end="url(#ah)"/>
+        <!-- Modèle -> Power BI -->
+        <path class="flow" d="M701,232 C760,180 760,130 815,90" fill="none" stroke="#00008F" stroke-width="2.5" marker-end="url(#ah)"/>
+        <!-- Modèle -> Power Automate -->
+        <path class="flow batch" d="M701,248 C760,300 760,350 815,388" fill="none" stroke="#FF1721" stroke-width="2.5" marker-end="url(#ahr)"/>
+        <!-- Power Automate -> retour Exchange (Traités SFO) -->
+        <path class="flow batch" d="M893,440 C893,470 108,472 108,134" fill="none" stroke="#FF1721" stroke-width="2.5" marker-end="url(#ahr)"/>
+        <text x="500" y="486" text-anchor="middle" font-size="13" fill="#E50019" font-weight="700">Déplacement quotidien automatique → dossier « Traités SFO »</text>
+
+        <!-- ===== Noeuds ===== -->
+        <!-- Exchange -->
+        <g class="node" data-node="exchange" tabindex="0">
+          <rect x="30" y="40" width="156" height="92" rx="14" fill="#fff" stroke="#D7DCF5" stroke-width="1.5"/>
+          <image href="assets/logos/outlook.svg" x="46" y="56" width="34" height="34"/>
+          <text x="92" y="74" font-size="15" font-weight="800" fill="#111B1D">Outlook</text>
+          <text x="46" y="108" font-size="11.5" fill="#6A7686">Boîtes service · Exchange</text>
+          <text x="46" y="124" font-size="11.5" fill="#6A7686">Dossier « BackUp SFO »</text>
+        </g>
+        <!-- Salesforce -->
+        <g class="node" data-node="salesforce" tabindex="0">
+          <rect x="30" y="348" width="156" height="92" rx="14" fill="#fff" stroke="#D7DCF5" stroke-width="1.5"/>
+          <image href="assets/logos/salesforce.svg" x="46" y="366" width="36" height="30"/>
+          <text x="96" y="386" font-size="15" font-weight="800" fill="#111B1D">Salesforce</text>
+          <text x="46" y="416" font-size="11.5" fill="#6A7686">Traitement des</text>
+          <text x="46" y="432" font-size="11.5" fill="#6A7686">demandes (cible métier)</text>
+        </g>
+        <!-- Fabric Dataflows -->
+        <g class="node" data-node="fabric" tabindex="0">
+          <rect x="286" y="40" width="156" height="92" rx="14" fill="#fff" stroke="#D7DCF5" stroke-width="1.5"/>
+          <image href="assets/logos/fabric.svg" x="302" y="56" width="34" height="34"/>
+          <text x="346" y="74" font-size="15" font-weight="800" fill="#111B1D">Fabric</text>
+          <text x="302" y="108" font-size="11.5" fill="#6A7686">Dataflows Gen1</text>
+          <text x="302" y="124" font-size="11.5" fill="#6A7686">connectés à Exchange</text>
+        </g>
+        <!-- Databricks -->
+        <g class="node" data-node="databricks" tabindex="0">
+          <rect x="286" y="348" width="156" height="92" rx="14" fill="#fff" stroke="#D7DCF5" stroke-width="1.5"/>
+          <image href="assets/logos/databricks.svg" x="302" y="366" width="34" height="34"/>
+          <text x="346" y="386" font-size="15" font-weight="800" fill="#111B1D">Databricks</text>
+          <text x="302" y="416" font-size="11.5" fill="#6A7686">Datalake — données</text>
+          <text x="302" y="432" font-size="11.5" fill="#6A7686">Salesforce</text>
+        </g>
+        <!-- Modèle sémantique -->
+        <g class="node" data-node="model" tabindex="0">
+          <rect x="545" y="186" width="156" height="108" rx="14" fill="#00008F" stroke="#00008F"/>
+          <text x="623" y="220" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">Modèle</text>
+          <text x="623" y="240" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">sémantique</text>
+          <text x="623" y="262" text-anchor="middle" font-size="11" fill="#C7CCF5">croise les 2 flux</text>
+          <text x="623" y="278" text-anchor="middle" font-size="11" fill="#C7CCF5">→ qualifie les mails</text>
+        </g>
+        <!-- Power BI -->
+        <g class="node" data-node="powerbi" tabindex="0">
+          <rect x="815" y="40" width="156" height="92" rx="14" fill="#fff" stroke="#D7DCF5" stroke-width="1.5"/>
+          <image href="assets/logos/powerbi.svg" x="831" y="56" width="32" height="32"/>
+          <text x="873" y="74" font-size="15" font-weight="800" fill="#111B1D">Power BI</text>
+          <text x="831" y="108" font-size="11.5" fill="#6A7686">Restitution managers</text>
+          <text x="831" y="124" font-size="11.5" fill="#6A7686">&amp; direction</text>
+        </g>
+        <!-- Power Automate -->
+        <g class="node" data-node="automate" tabindex="0">
+          <rect x="815" y="348" width="156" height="92" rx="14" fill="#fff" stroke="#FF1721" stroke-width="2"/>
+          <image href="assets/logos/powerautomate.svg" x="831" y="366" width="32" height="32"/>
+          <text x="873" y="386" font-size="15" font-weight="800" fill="#111B1D">Power Automate</text>
+          <text x="831" y="416" font-size="11.5" fill="#6A7686">Flux planifié quotidien</text>
+          <text x="831" y="432" font-size="11.5" fill="#6A7686">déplacement des mails</text>
+        </g>
+      </svg>
+
+      <div class="legend">
+        <span><i></i> Flux de données (extraction &amp; restitution)</span>
+        <span><i class="batch"></i> Action quotidienne de déplacement (POC)</span>
+      </div>
+      <div id="diagram-detail" class="diagram-detail"></div>
+    </div>
+
+    <div class="logostrip" style="margin-top:34px">
+      <figure><img src="assets/logos/outlook.svg" alt="Outlook"><figcaption>Outlook / Exchange</figcaption></figure>
+      <figure><img src="assets/logos/fabric.svg" alt="Microsoft Fabric"><figcaption>Microsoft Fabric</figcaption></figure>
+      <figure><img src="assets/logos/salesforce.svg" alt="Salesforce"><figcaption>Salesforce</figcaption></figure>
+      <figure><img src="assets/logos/databricks.svg" alt="Databricks"><figcaption>Databricks</figcaption></figure>
+      <figure><img src="assets/logos/powerbi.svg" alt="Power BI"><figcaption>Power BI</figcaption></figure>
+      <figure><img src="assets/logos/powerautomate.svg" alt="Power Automate"><figcaption>Power Automate</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============== VUE FONCTIONNELLE ============== -->
+<section id="fonctionnel">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">05 — Vue fonctionnelle</span>
+      <h2>Le parcours d'un mail, étape par étape</h2>
+      <p>Côté métier, l'objectif est simple&nbsp;: que les gestionnaires ne voient dans leur boîte que les mails réellement à traiter. Voici le cycle de vie cible d'un mail entrant.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <h4>Réception et centralisation</h4>
+        <p>Un mail arrive sur une boîte de service Outlook. Une règle le range dans le sous-dossier <strong>« BackUp SFO »</strong>, qui sert de zone de qualification.</p>
+        <span class="meta">Acteur : Exchange / règle de boîte</span>
+      </div>
+      <div class="step">
+        <h4>Qualification quotidienne</h4>
+        <p>Chaque jour, le modèle sémantique compare les mails de « BackUp SFO » avec les demandes réellement créées dans Salesforce (via le datalake).</p>
+        <span class="meta">Acteur : Modèle sémantique (Fabric + Databricks)</span>
+      </div>
+      <div class="step">
+        <h4>Décision automatique</h4>
+        <p><strong>Présent sur les deux</strong> (Outlook + Salesforce) → à archiver. <strong>Présent sur Outlook seul</strong> → rejet, on n'y touche pas.</p>
+        <span class="meta">Acteur : Règle de gestion</span>
+      </div>
+      <div class="step">
+        <h4>Déplacement vers « Traités SFO »</h4>
+        <p>Power Automate déplace les mails « doublon » de « BackUp SFO » vers <strong>« Traités SFO »</strong>, pour chaque boîte de service.</p>
+        <span class="meta">Acteur : Power Automate (cœur du POC)</span>
+      </div>
+      <div class="step">
+        <h4>Concentration sur les rejets</h4>
+        <p>Le dossier « BackUp SFO » ne contient plus que les <strong>vrais rejets</strong> à traiter manuellement. Le gestionnaire gagne en lisibilité et en temps.</p>
+        <span class="meta">Acteur : Gestionnaire Recouvrement / Encaissement</span>
+      </div>
+      <div class="step">
+        <h4>Pilotage</h4>
+        <p>Power BI restitue volumes de rejets, taux de doublons et qualité de la bascule Salesforce aux managers et à la direction.</p>
+        <span class="meta">Acteur : Manager / Direction</span>
+      </div>
+    </div>
+
+    <h3 style="margin-top:40px">Bénéfices métier attendus</h3>
+    <div class="kpi" style="margin-top:14px">
+      <div class="card"><div class="num">−</div><div class="lbl">Charge de tri manuel réduite sur les boîtes de service</div></div>
+      <div class="card"><div class="num">✓</div><div class="lbl">Concentration sur les seuls vrais rejets « Rejets SFO »</div></div>
+      <div class="card"><div class="num">24h</div><div class="lbl">Mise à jour quotidienne automatique, sans intervention</div></div>
+      <div class="card"><div class="num">100%</div><div class="lbl">Traçabilité des déplacements pour audit</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== VUE TECHNIQUE ============== -->
+<section id="technique" class="alt">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">06 — Vue technique</span>
+      <h2>Comment la solution fonctionne sous le capot</h2>
+      <p>Le flux Power Automate s'exécute une fois par jour et par boîte de service. Il interroge le modèle sémantique pour récupérer la liste des mails à archiver, puis les déplace via l'action de boîte Outlook. Sélectionnez un onglet pour le détail.</p>
+    </div>
+
+    <div>
+      <div class="tabs">
+        <button class="tab active" data-tab="t-flux">① Flux Power Automate</button>
+        <button class="tab" data-tab="t-dax">② Requête modèle sémantique</button>
+        <button class="tab" data-tab="t-move">③ Déplacement du mail</button>
+        <button class="tab" data-tab="t-secu">④ Sécurité &amp; identités</button>
+      </div>
+
+      <!-- Onglet 1 -->
+      <div id="t-flux" class="tabpane active">
+        <div class="grid g2">
+          <div>
+            <h3>Logique du flux planifié</h3>
+            <p>Un <strong>Cloud Flow</strong> Power Automate, déclenché par un <em>Recurrence</em> quotidien, traite chaque boîte de service&nbsp;:</p>
+            <div class="steps">
+              <div class="step"><h4>Recurrence</h4><p>Déclencheur planifié (ex. tous les jours à 06:00, hors week-end).</p></div>
+              <div class="step"><h4>Run a query against a dataset</h4><p>Action Power BI&nbsp;: requête DAX sur le modèle sémantique → liste des mails à déplacer (InternetMessageId).</p></div>
+              <div class="step"><h4>Apply to each</h4><p>Boucle sur chaque mail retourné.</p></div>
+              <div class="step"><h4>Move email (V2)</h4><p>Action Office 365 Outlook&nbsp;: déplacement de « BackUp SFO » vers « Traités SFO ».</p></div>
+            </div>
+          </div>
+          <div>
+            <div class="codeblock">
+              <header><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>flow — pseudocode</span></header>
+<pre><code><span class="tok-k">trigger</span> Recurrence:
+  frequency: <span class="tok-s">"Day"</span>, interval: <span class="tok-n">1</span>, hours: [<span class="tok-n">6</span>]
+
+<span class="tok-k">action</span> RunQuery (Power BI):
+  dataset: <span class="tok-s">"ModeleSemantique_SFO"</span>
+  query:   <span class="tok-s">@DAX_MailsADeplacer</span>
+
+<span class="tok-k">action</span> ParseJSON(RunQuery.firstTable.rows)
+
+<span class="tok-k">foreach</span> mail <span class="tok-k">in</span> rows:
+  <span class="tok-k">action</span> MoveEmailV2 (Office365 Outlook):
+    mailbox:   mail.BoiteService   <span class="tok-c">// shared mailbox</span>
+    messageId: mail.MessageId
+    folder:    <span class="tok-s">"Traités SFO"</span>
+  <span class="tok-k">action</span> AppendToLog(mail, status)</code></pre>
+            </div>
+            <div class="callout info"><p><b>Itération par boîte&nbsp;:</b> la colonne <code>BoiteService</code> renvoyée par le modèle permet d'adresser dynamiquement chaque boîte de service partagée, sans dupliquer le flux.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Onglet 2 -->
+      <div id="t-dax" class="tabpane">
+        <h3>Extraction des mails à archiver</h3>
+        <p>Le modèle sémantique expose une table qualifiée. La requête DAX ne retourne que les mails <strong>présents sur Outlook ET Salesforce</strong> (statut « doublon »), encore situés dans « BackUp SFO », avec l'identifiant de message nécessaire au déplacement.</p>
+        <div class="codeblock">
+          <header><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>DAX — Run a query against a dataset</span></header>
+<pre><code><span class="tok-c">// Mails présents à la fois sur Outlook et Salesforce</span>
+<span class="tok-f">EVALUATE</span>
+<span class="tok-f">SELECTCOLUMNS</span>(
+    <span class="tok-f">FILTER</span>(
+        <span class="tok-s">'Mails_SFO'</span>,
+        <span class="tok-s">'Mails_SFO'</span>[Statut] = <span class="tok-s">"Présent Outlook + Salesforce"</span>
+            && <span class="tok-s">'Mails_SFO'</span>[DossierActuel] = <span class="tok-s">"BackUp SFO"</span>
+            && <span class="tok-s">'Mails_SFO'</span>[DejaDeplace] = <span class="tok-f">FALSE</span>()
+    ),
+    <span class="tok-s">"BoiteService"</span>,  <span class="tok-s">'Mails_SFO'</span>[BoiteAuxLettres],
+    <span class="tok-s">"MessageId"</span>,    <span class="tok-s">'Mails_SFO'</span>[InternetMessageId],
+    <span class="tok-s">"Objet"</span>,        <span class="tok-s">'Mails_SFO'</span>[Sujet],
+    <span class="tok-s">"DateReception"</span>,<span class="tok-s">'Mails_SFO'</span>[DateReception]
+)</code></pre>
+        </div>
+        <div class="callout"><p><b>Clé de rapprochement&nbsp;:</b> le croisement Outlook ⇄ Salesforce s'appuie sur l'<code>InternetMessageId</code> (identifiant RFC du mail) et, à défaut, sur le triplet <code>expéditeur + objet + horodatage</code>. C'est ce même identifiant qui sert ensuite à cibler le mail à déplacer.</p></div>
+      </div>
+
+      <!-- Onglet 3 -->
+      <div id="t-move" class="tabpane">
+        <h3>Déplacement du message dans Outlook</h3>
+        <p>Deux options techniques selon la cible de mise en production. En POC, le connecteur natif <strong>Office 365 Outlook</strong> suffit&nbsp;; à l'échelle, <strong>Microsoft Graph</strong> est recommandé pour les boîtes partagées et les permissions applicatives.</p>
+        <div class="grid g2">
+          <div>
+            <div class="codeblock">
+              <header><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Connecteur Office 365 Outlook (POC)</span></header>
+<pre><code><span class="tok-c">// Action "Move email (V2)"</span>
+<span class="tok-k">POST</span> /Mail/Move
+{
+  <span class="tok-s">"messageId"</span>: <span class="tok-s">"@items('Apply_to_each')?['MessageId']"</span>,
+  <span class="tok-s">"folderPath"</span>: <span class="tok-s">"Traités SFO"</span>,
+  <span class="tok-s">"mailboxAddress"</span>: <span class="tok-s">"@items('Apply_to_each')?['BoiteService']"</span>
+}</code></pre>
+            </div>
+          </div>
+          <div>
+            <div class="codeblock">
+              <header><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Microsoft Graph (cible production)</span></header>
+<pre><code><span class="tok-c">// Déplacement via Graph (app permissions)</span>
+<span class="tok-k">POST</span> https://graph.microsoft.com/v1.0
+     /users/{boite}/messages/{id}/move
+<span class="tok-k">Authorization:</span> Bearer {token}
+<span class="tok-k">Content-Type:</span> application/json
+{
+  <span class="tok-s">"destinationId"</span>: <span class="tok-s">"{folderId_TraitesSFO}"</span>
+}</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="callout ok"><p><b>Idempotence&nbsp;:</b> une fois déplacé, le mail n'est plus dans « BackUp SFO » et le drapeau <code>DejaDeplace</code> passe à vrai au prochain rafraîchissement&nbsp;— il ne sera donc jamais traité deux fois.</p></div>
+      </div>
+
+      <!-- Onglet 4 -->
+      <div id="t-secu" class="tabpane">
+        <h3>Sécurité, identités et conformité</h3>
+        <table class="spec">
+          <tr><th>Sujet</th><th>Choix retenu pour le POC</th></tr>
+          <tr><td>Authentification</td><td>Connexion via un <strong>compte de service</strong> dédié disposant des accès délégués aux boîtes partagées (POC). En production&nbsp;: <strong>application Entra ID</strong> avec permissions <code>Mail.ReadWrite</code> en <em>application</em> + Application Access Policy restreinte aux boîtes concernées.</td></tr>
+          <tr><td>Périmètre d'accès</td><td>Limitation stricte aux boîtes de service Recouvrement/Contentieux et Encaissement via <em>Application Access Policy</em> (pas d'accès au tenant entier).</td></tr>
+          <tr><td>Données manipulées</td><td>Uniquement des <strong>métadonnées</strong> (identifiant, objet, dates, boîte). Aucun corps de mail n'est extrait ni stocké hors Exchange.</td></tr>
+          <tr><td>Traçabilité</td><td>Journal des déplacements (mail, boîte, horodatage, statut) écrit dans une table de log&nbsp;; échecs notifiés par mail au support.</td></tr>
+          <tr><td>Réversibilité</td><td>Le déplacement est non destructif&nbsp;: aucun mail supprimé. Un dossier reste toujours consultable et restaurable.</td></tr>
+          <tr><td>Gouvernance</td><td>Flux hébergé dans un <strong>environnement Power Platform dédié</strong> avec DLP policies&nbsp;; secrets stockés dans Azure Key Vault.</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== POC ============== -->
+<section id="poc">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">07 — Le POC en détail</span>
+      <h2>Démontrer la faisabilité sur un périmètre maîtrisé</h2>
+      <p>L'objectif du POC est de prouver, sur <strong>une à deux boîtes de service pilotes</strong>, que les doublons peuvent être déplacés automatiquement chaque jour, de façon fiable, traçable et réversible.</p>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Périmètre</h3>
+        <p>1 à 2 boîtes de service pilotes (ex. une au Recouvrement, une à l'Encaissement). Volume de test représentatif sur 2 à 4 semaines.</p>
+      </div>
+      <div class="card">
+        <h3>Hypothèses</h3>
+        <p>Le modèle sémantique qualifie correctement les mails (déjà validé). L'<code>InternetMessageId</code> est disponible des deux côtés pour le rapprochement.</p>
+      </div>
+      <div class="card">
+        <h3>Critères de succès</h3>
+        <p>≥ 99% des doublons correctement déplacés, 0 rejet déplacé par erreur, exécution quotidienne stable, journal complet et exploitable.</p>
+      </div>
+      <div class="card">
+        <h3>Livrables</h3>
+        <p>Flux Power Automate documenté, requête DAX, table de log, procédure d'exploitation et bilan chiffré pour décision de généralisation.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:36px">Déroulé du POC</h3>
+    <div class="steps" style="margin-top:14px">
+      <div class="step"><h4>Préparation</h4><p>Création de l'environnement Power Platform dédié, du compte de service, et du dossier « Traités SFO » sur les boîtes pilotes.</p><span class="meta">~ Semaine 1</span></div>
+      <div class="step"><h4>Construction du flux</h4><p>Mise en place du déclencheur planifié, de la requête DAX et de l'action de déplacement, avec journalisation.</p><span class="meta">~ Semaine 1–2</span></div>
+      <div class="step"><h4>Exécution à blanc</h4><p>Mode « simulation »&nbsp;: le flux liste les mails qu'il déplacerait sans agir, pour validation métier.</p><span class="meta">~ Semaine 2</span></div>
+      <div class="step"><h4>Exécution réelle pilote</h4><p>Activation sur les boîtes pilotes, suivi quotidien des résultats et du journal.</p><span class="meta">~ Semaine 3–4</span></div>
+      <div class="step"><h4>Bilan &amp; décision</h4><p>Mesure des critères de succès, ajustements, recommandation de généralisation à l'ensemble des boîtes.</p><span class="meta">~ Fin de POC</span></div>
+    </div>
+
+    <h3 style="margin-top:36px">Risques &amp; points d'attention</h3>
+    <div class="risk" style="margin-top:14px">
+      <div class="rh">Risque / point d'attention</div><div class="rh">Mesure de mitigation</div>
+      <div>Faux positif&nbsp;: un rejet déplacé par erreur</div><div>Exécution à blanc préalable + drapeau de qualification strict + journal réversible</div>
+      <div>Latence de rafraîchissement du modèle sémantique</div><div>Planifier le flux <em>après</em> le rafraîchissement quotidien du dataset</div>
+      <div>Limites de débit de l'API (throttling)</div><div>Traitement par lots, temporisation, reprise sur erreur dans « Apply to each »</div>
+      <div>Permissions sur boîtes partagées</div><div>Application Access Policy + permissions applicatives Graph en production</div>
+      <div>Mail déjà déplacé / supprimé manuellement</div><div>Idempotence&nbsp;: gestion d'erreur « not found » non bloquante + log</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============== ROADMAP ============== -->
+<section id="roadmap" class="alt">
+  <div class="container">
+    <div class="sec-head">
+      <span class="sec-tag">08 — Industrialisation</span>
+      <h2>Du POC à la généralisation</h2>
+      <p>Une fois la faisabilité prouvée, la solution se généralise à l'ensemble des boîtes de service avec un socle technique renforcé.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card"><h3><span class="ico">▸</span>Phase 1 — POC</h3><p>Power Automate + connecteur Office 365, 1–2 boîtes pilotes, validation des critères de succès.</p></div>
+      <div class="card"><h3><span class="ico">▸</span>Phase 2 — Extension</h3><p>Bascule vers Microsoft Graph (permissions applicatives), montée en charge sur toutes les boîtes, supervision centralisée.</p></div>
+      <div class="card"><h3><span class="ico">▸</span>Phase 3 — Exploitation</h3><p>Intégration au pilotage Power BI (volumes archivés vs rejets), alerting, et transfert à l'équipe d'exploitation.</p></div>
+    </div>
+    <div class="pills" style="margin-top:24px;justify-content:center">
+      <span class="pill">Power Automate</span>
+      <span class="pill">Modèle sémantique</span>
+      <span class="pill">Microsoft Graph</span>
+      <span class="pill">Entra ID</span>
+      <span class="pill">Databricks</span>
+      <span class="pill">Microsoft Fabric</span>
+      <span class="pill">Power BI</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============== FOOTER ============== -->
+<footer class="footer">
+  <div class="container">
+    <div class="redbar"></div>
+    <div class="cols">
+      <div>
+        <h4>POC — Archivage automatique Outlook ⇄ Salesforce</h4>
+        <p style="color:rgba(255,255,255,.85)">Déplacer automatiquement vers « Traités SFO » les mails déjà pris en charge dans Salesforce, pour ne conserver dans les boîtes de service que les véritables rejets à traiter.</p>
+      </div>
+      <div>
+        <h4>Sommaire</h4>
+        <p><a href="#contexte">Contexte</a><br><a href="#probleme">Problème</a><br><a href="#architecture">Architecture</a><br><a href="#poc">POC</a></p>
+      </div>
+      <div>
+        <h4>Brique technique</h4>
+        <p style="color:rgba(255,255,255,.85)">Exchange · Microsoft Fabric · Salesforce · Databricks · Power BI · Power Automate</p>
+      </div>
+    </div>
+    <div class="id">
+      <strong>Mahdi Sofiane HADDADOU</strong> — Direction Solution Numérique &amp; Paiements · Département Performance Opérationnelle<br>
+      <small>Document de travail interne — AXA · © <span id="year">2026</span>. Logos reproduits à titre illustratif pour le schéma d'architecture.</small>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/script.js"></script>
+</body>
+</html>
